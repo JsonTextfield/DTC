@@ -125,6 +125,22 @@ class TransitRepository(
             .executeAsOneOrNull()
     }
 
+    override suspend fun getRouteColor(routeId: String): Color {
+        return gtfsDatabase.tripQueries.selectRouteById(routeId)
+            .executeAsOneOrNull()
+            ?.route_color
+            ?.let(Color::fromHex)
+            ?: Color.Gray
+    }
+
+    override suspend fun getRouteTextColor(routeId: String): Color {
+        return gtfsDatabase.tripQueries.selectRouteById(routeId)
+            .executeAsOneOrNull()
+            ?.route_text_color
+            ?.let(Color::fromHex)
+            ?: Color.White
+    }
+
 
     override suspend fun getAllStops(): List<Stop> {
         if (stopsByName.isNotEmpty()) {

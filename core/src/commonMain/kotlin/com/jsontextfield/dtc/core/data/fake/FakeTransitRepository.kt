@@ -3,6 +3,7 @@
 package com.jsontextfield.dtc.core.data.fake
 
 import com.jsontextfield.dtc.core.data.ITransitRepository
+import androidx.compose.ui.graphics.Color
 import com.jsontextfield.dtc.core.db.SelectTripById
 import com.jsontextfield.dtc.core.db.Stops
 import com.jsontextfield.dtc.core.db.Trips
@@ -85,6 +86,14 @@ class FakeTransitRepository : ITransitRepository {
     override suspend fun getTripInfo(tripId: String): SelectTripById? {
         if (shouldThrowError) throw Exception("Test Error")
         return tripInfo
+    }
+
+    override suspend fun getRouteColor(routeId: String): Color {
+        return Color.Gray
+    }
+
+    override suspend fun getRouteTextColor(routeId: String): Color {
+        return Color.White
     }
 
     override suspend fun getMoreTrips(

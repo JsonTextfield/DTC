@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,8 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.jsontextfield.dtc.core.entities.getFullSubject
@@ -56,6 +63,7 @@ fun AlertDetailsScreen(
     alertDetailsViewModel: AlertDetailsViewModel,
     onBackPressed: () -> Unit = {},
 ) {
+    val uriHandler = LocalUriHandler.current
     val language = Locale.current.language
     val fontScale = LocalDensity.current.fontScale
     val uiState by alertDetailsViewModel.uiState.collectAsState()
@@ -112,12 +120,15 @@ fun AlertDetailsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 for (line in alert.affectedLines) {
+                                    val routeColor = uiState.routeColors[line] ?: Color.Gray
+                                    val routeTextColor = uiState.routeTextColors[line] ?: Color.White
                                     TripCodeBox(
                                         tripCode = line,
+                                        textColor = routeTextColor,
                                         modifier = Modifier
                                             .size((MaterialTheme.typography.titleMedium.fontSize.value * fontScale * 2).dp)
                                             .background(
-                                                color = Color.Gray,
+                                                color = routeColor,
                                                 shape = SquircleShape,
                                             )
                                     )
@@ -133,6 +144,15 @@ fun AlertDetailsScreen(
                                             .calculateBottomPadding() + 40.dp
                                     )
                             )
+                            alert.getUrl(language)?.let { url ->
+                                Text(url, style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    textDecoration = TextDecoration.Underline,
+                                ), modifier = Modifier.clickable {
+                                    uriHandler.openUri(url)
+                                })
+                            }
                         }
                     }
                 }
