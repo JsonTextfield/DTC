@@ -43,6 +43,15 @@
     <string name="experimental">Expérimental</string>
     <string name="use_alerts_with_links">Utiliser des alertes avec des liens</string>
     <string name="dynamic_theme">Thème dynamique</string>
+    <string name="transit_data">Données de transport</string>
+    <string name="schedule_database">Base de données des horaires</string>
+    <string name="schedule_version_bundled">Intégrée</string>
+    <string name="schedule_version_value">Version %1$s</string>
+    <string name="schedule_checking">Vérification des mises à jour…</string>
+    <string name="schedule_downloading">Téléchargement de la mise à jour…</string>
+    <string name="schedule_up_to_date">À jour</string>
+    <string name="schedule_updated">Mis à jour vers %1$s</string>
+    <string name="check_for_updates">Mettre à jour</string>
     <plurals name="minutes_content_description">
         <item quantity="one">Partira dans %1$s minute</item>
         <item quantity="other">Partira dans %1$s minutes</item>

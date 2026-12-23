@@ -47,6 +47,10 @@ data class Alert(
         return parseHtmlToAnnotatedString(getBody(language), linkColor)
     }
 
+    fun getUrl(language: String): String? {
+        return urlFr.takeIf { "fr" in language && it?.isNotEmpty() == true } ?: urlEn
+    }
+
     companion object {
         fun parseHtmlToAnnotatedString(html: String, linkColour: Color): AnnotatedString {
             return buildAnnotatedString {

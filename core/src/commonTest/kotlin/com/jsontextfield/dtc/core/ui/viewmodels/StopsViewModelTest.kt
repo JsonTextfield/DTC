@@ -5,6 +5,7 @@ import com.jsontextfield.dtc.core.data.fake.FakeTransitRepository
 import com.jsontextfield.dtc.core.domain.GetSelectedStopUseCase
 import com.jsontextfield.dtc.core.domain.SetFavouriteStopUseCase
 import com.jsontextfield.dtc.core.entities.Stop
+import com.jsontextfield.dtc.core.entities.StopRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -91,5 +92,30 @@ class StopsViewModelTest {
         advanceUntilIdle()
         val selectedStop = stopsViewModel.uiState.value.selectedStop
         assertEquals(stop, selectedStop)
+    }
+
+    @Test
+    fun testMergedStopRoutesAreDeduplicatedAndSorted() = runTest(testDispatcher) {
+        goTrainDataSource.stops = listOf(
+            Stop(
+                name = "Bloor-Yonge Station",
+                code = "13755",
+                routes = listOf(StopRoute("511"), StopRoute("2")),
+            ),
+            Stop(
+                name = "Bloor-Yonge Station",
+                code = "13863",
+                routes = listOf(StopRoute("1"), StopRoute("2"), StopRoute("97")),
+            ),
+        )
+        stopsViewModel = StopsViewModel(
+            getSelectedStopUseCase = getSelectedStopUseCase,
+            setFavouriteStopUseCase = setFavouriteStopUseCase,
+            transitRepository = goTrainDataSource,
+            preferencesRepository = preferencesRepository,
+        )
+        advanceUntilIdle()
+        val bloorYonge = stopsViewModel.uiState.value.allStops.single()
+        assertEquals(listOf("1", "2", "97", "511"), bloorYonge.routes.map { it.code })
     }
 }

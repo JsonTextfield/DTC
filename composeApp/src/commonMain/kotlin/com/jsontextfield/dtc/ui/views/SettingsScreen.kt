@@ -7,10 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -29,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.jsontextfield.dtc.core.data.gtfs.GtfsUpdateState
 import com.jsontextfield.dtc.core.ui.ContrastMode
 import com.jsontextfield.dtc.core.ui.ThemeMode
 import com.jsontextfield.dtc.core.ui.TimeFormat
@@ -37,11 +42,20 @@ import com.jsontextfield.dtc.core.ui.theme.isDynamicThemeEnabled
 import com.jsontextfield.dtc.core.ui.viewmodels.SettingsViewModel
 import dtc.composeapp.generated.resources.Res
 import dtc.composeapp.generated.resources.appearance
+import dtc.composeapp.generated.resources.check_for_updates
 import dtc.composeapp.generated.resources.contrast
 import dtc.composeapp.generated.resources.dynamic_theme
+import dtc.composeapp.generated.resources.schedule_checking
+import dtc.composeapp.generated.resources.schedule_database
+import dtc.composeapp.generated.resources.schedule_downloading
+import dtc.composeapp.generated.resources.schedule_up_to_date
+import dtc.composeapp.generated.resources.schedule_updated
+import dtc.composeapp.generated.resources.schedule_version_bundled
+import dtc.composeapp.generated.resources.schedule_version_value
 import dtc.composeapp.generated.resources.settings
 import dtc.composeapp.generated.resources.theme
 import dtc.composeapp.generated.resources.time_format
+import dtc.composeapp.generated.resources.transit_data
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -57,11 +71,14 @@ fun SettingsScreen(
         contrastMode = uiState.contrastMode,
         useDynamicTheme = uiState.useDynamicTheme,
         timeFormat = uiState.timeFormat,
+        gtfsVersion = uiState.gtfsVersion,
+        gtfsUpdateState = uiState.gtfsUpdateState,
         onBackPressed = onBackPressed,
         onThemeChanged = settingsViewModel::onThemeModeChange,
         onContrastChanged = settingsViewModel::onContrastModeChange,
         onDynamicThemeChanged = settingsViewModel::onDynamicThemeChange,
         onTimeFormatChanged = settingsViewModel::onTimeFormatChange,
+        onCheckForGtfsUpdate = settingsViewModel::onCheckForGtfsUpdate,
     )
 }
 
@@ -72,11 +89,14 @@ private fun SettingsScreenContent(
     contrastMode: ContrastMode = ContrastMode.NORMAL,
     useDynamicTheme: Boolean = false,
     timeFormat: TimeFormat = TimeFormat.RELATIVE,
+    gtfsVersion: String? = null,
+    gtfsUpdateState: GtfsUpdateState = GtfsUpdateState.Idle,
     onBackPressed: () -> Unit = {},
     onThemeChanged: (ThemeMode) -> Unit = {},
     onContrastChanged: (ContrastMode) -> Unit = {},
     onDynamicThemeChanged: (Boolean) -> Unit = {},
     onTimeFormatChanged: (TimeFormat) -> Unit = {},
+    onCheckForGtfsUpdate: () -> Unit = {},
 ) {
     Scaffold(topBar = {
         TopAppBar(
@@ -99,7 +119,8 @@ private fun SettingsScreenContent(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 400.dp),
+                    .widthIn(max = 400.dp)
+                    .padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
@@ -130,9 +151,76 @@ private fun SettingsScreenContent(
                     onTimeFormatChanged = onTimeFormatChanged,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                HorizontalDivider()
+                Text(
+                    stringResource(Res.string.transit_data),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                GtfsUpdateSetting(
+                    version = gtfsVersion,
+                    updateState = gtfsUpdateState,
+                    onCheckForUpdate = onCheckForGtfsUpdate,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun GtfsUpdateSetting(
+    version: String?,
+    updateState: GtfsUpdateState,
+    onCheckForUpdate: () -> Unit,
+) {
+    val isBusy = updateState is GtfsUpdateState.Checking || updateState is GtfsUpdateState.Downloading
+    val statusText = when (updateState) {
+        GtfsUpdateState.Idle -> {
+            if (version != null) {
+                stringResource(Res.string.schedule_version_value, version)
+            } else {
+                stringResource(Res.string.schedule_version_bundled)
+            }
+        }
+        GtfsUpdateState.Checking -> stringResource(Res.string.schedule_checking)
+        GtfsUpdateState.Downloading -> stringResource(Res.string.schedule_downloading)
+        is GtfsUpdateState.UpToDate -> {
+            val v = updateState.version ?: version
+            if (v != null) {
+                "${stringResource(Res.string.schedule_up_to_date)} ($v)"
+            } else {
+                stringResource(Res.string.schedule_up_to_date)
+            }
+        }
+        is GtfsUpdateState.Updated -> stringResource(Res.string.schedule_updated, updateState.version)
+        is GtfsUpdateState.Error -> updateState.message
+    }
+
+    ListItem(
+        headlineContent = { Text(stringResource(Res.string.schedule_database)) },
+        supportingContent = {
+            Text(
+                text = statusText,
+                color = if (updateState is GtfsUpdateState.Error) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        },
+        trailingContent = {
+            if (isBusy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                FilledTonalButton(onClick = onCheckForUpdate) {
+                    Text(stringResource(Res.string.check_for_updates))
+                }
+            }
+        },
+    )
 }
 
 @Composable

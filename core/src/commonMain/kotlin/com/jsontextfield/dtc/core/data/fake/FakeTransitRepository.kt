@@ -3,6 +3,10 @@
 package com.jsontextfield.dtc.core.data.fake
 
 import com.jsontextfield.dtc.core.data.ITransitRepository
+import androidx.compose.ui.graphics.Color
+import com.jsontextfield.dtc.core.db.SelectTripById
+import com.jsontextfield.dtc.core.db.Stops
+import com.jsontextfield.dtc.core.db.Trips
 import com.jsontextfield.dtc.core.entities.Alert
 import com.jsontextfield.dtc.core.entities.Schedule
 import com.jsontextfield.dtc.core.entities.Stop
@@ -66,6 +70,8 @@ class FakeTransitRepository : ITransitRepository {
 
     var informationAlerts: List<Alert> = emptyList()
 
+    var tripInfo: SelectTripById? = null
+
 
     override suspend fun getTrips(stopCode: String): List<Trip> {
         if (shouldThrowError) throw Exception("Test Error")
@@ -75,6 +81,19 @@ class FakeTransitRepository : ITransitRepository {
     override suspend fun getTripDetails(tripId: String, stopCode: String): TripDetails? {
         if (shouldThrowError) throw Exception("Test Error")
         return null
+    }
+
+    override suspend fun getTripInfo(tripId: String): SelectTripById? {
+        if (shouldThrowError) throw Exception("Test Error")
+        return tripInfo
+    }
+
+    override suspend fun getRouteColor(routeId: String): Color {
+        return Color.Gray
+    }
+
+    override suspend fun getRouteTextColor(routeId: String): Color {
+        return Color.White
     }
 
     override suspend fun getMoreTrips(
@@ -92,8 +111,11 @@ class FakeTransitRepository : ITransitRepository {
         return stops
     }
 
-    override suspend fun getUPExpressTripSchedule(id: String): List<Schedule> {
-        if (shouldThrowError) throw Exception("Test Error")
-        return emptyList()
+    override suspend fun getStopsByName(name: String): List<Stops> {
+        TODO("Not yet implemented")
+    }
+
+    override suspend fun getStopById(id: String): Stops? {
+        TODO("Not yet implemented")
     }
 }

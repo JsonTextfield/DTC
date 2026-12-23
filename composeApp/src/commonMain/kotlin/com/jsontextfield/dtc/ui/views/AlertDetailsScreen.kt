@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,30 +34,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.jsontextfield.dtc.core.entities.getFullSubject
-import com.jsontextfield.dtc.core.entities.relativeDate
-import com.jsontextfield.dtc.core.entities.twelveHourDate
-import com.jsontextfield.dtc.core.entities.twentyFourHourDate
 import com.jsontextfield.dtc.core.ui.SquircleShape
 import com.jsontextfield.dtc.core.ui.Status
-import com.jsontextfield.dtc.core.ui.TimeFormat
 import com.jsontextfield.dtc.core.ui.components.BackButton
 import com.jsontextfield.dtc.core.ui.components.ErrorScreen
 import com.jsontextfield.dtc.core.ui.components.LoadingScreen
 import com.jsontextfield.dtc.core.ui.components.TripCodeBox
-import com.jsontextfield.dtc.core.ui.theme.lineColours
 import com.jsontextfield.dtc.core.ui.viewmodels.AlertDetailsViewModel
 import com.jsontextfield.dtc.ui.BannerAd
 import dtc.core.generated.resources.Res
 import dtc.core.generated.resources.alert_details_title
-import dtc.core.generated.resources.day_difference_full
-import dtc.core.generated.resources.hour_difference_full
-import dtc.core.generated.resources.minute_difference_full
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,6 +63,7 @@ fun AlertDetailsScreen(
     alertDetailsViewModel: AlertDetailsViewModel,
     onBackPressed: () -> Unit = {},
 ) {
+    val uriHandler = LocalUriHandler.current
     val language = Locale.current.language
     val fontScale = LocalDensity.current.fontScale
     val uiState by alertDetailsViewModel.uiState.collectAsState()
@@ -121,52 +120,21 @@ fun AlertDetailsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 for (line in alert.affectedLines) {
+                                    val routeColor = uiState.routeColors[line] ?: Color.Gray
+                                    val routeTextColor = uiState.routeTextColors[line] ?: Color.White
                                     TripCodeBox(
                                         tripCode = line,
+                                        textColor = routeTextColor,
                                         modifier = Modifier
                                             .size((MaterialTheme.typography.titleMedium.fontSize.value * fontScale * 2).dp)
                                             .background(
-                                                color = lineColours[line] ?: Color.Gray,
+                                                color = routeColor,
                                                 shape = SquircleShape,
                                             )
                                     )
                                 }
                             }
                             Text(alert.getFullSubject(language), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = when (uiState.timeFormat) {
-                                    TimeFormat.RELATIVE -> {
-                                        if (alert.relativeDate.inWholeDays > 0) {
-                                            pluralStringResource(
-                                                Res.plurals.day_difference_full,
-                                                alert.relativeDate.inWholeDays.toInt(),
-                                                alert.relativeDate.inWholeDays.toInt(),
-                                            )
-                                        } else if (alert.relativeDate.inWholeHours > 0) {
-                                            pluralStringResource(
-                                                Res.plurals.hour_difference_full,
-                                                alert.relativeDate.inWholeHours.toInt(),
-                                                alert.relativeDate.inWholeHours.toInt(),
-                                            )
-                                        } else {
-                                            pluralStringResource(
-                                                Res.plurals.minute_difference_full,
-                                                alert.relativeDate.inWholeMinutes.toInt(),
-                                                alert.relativeDate.inWholeMinutes.toInt(),
-                                            )
-                                        }
-                                    }
-
-                                    TimeFormat.TWELVE_HOUR -> {
-                                        alert.twelveHourDate
-                                    }
-
-                                    TimeFormat.TWENTY_FOUR_HOUR -> {
-                                        alert.twentyFourHourDate
-                                    }
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                            )
                             Text(
                                 alert.getAnnotatedBody(language, MaterialTheme.colorScheme.primary),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -176,6 +144,15 @@ fun AlertDetailsScreen(
                                             .calculateBottomPadding() + 40.dp
                                     )
                             )
+                            alert.getUrl(language)?.let { url ->
+                                Text(url, style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    textDecoration = TextDecoration.Underline,
+                                ), modifier = Modifier.clickable {
+                                    uriHandler.openUri(url)
+                                })
+                            }
                         }
                     }
                 }

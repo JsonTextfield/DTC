@@ -82,4 +82,28 @@ class FakePreferencesRepository : IPreferencesRepository {
     override suspend fun setIsUnreadAlertsSelected(isSelected: Boolean) {
         isUnreadAlertsSelectedFlow.value = isSelected
     }
+
+    private val gtfsDbFileNameFlow = MutableStateFlow<String?>(null)
+    override fun getGtfsDbFileName(): Flow<String?> = gtfsDbFileNameFlow
+    override suspend fun setGtfsDbFileName(fileName: String) {
+        gtfsDbFileNameFlow.value = fileName
+    }
+
+    private val gtfsDbVersionFlow = MutableStateFlow<String?>(null)
+    override fun getGtfsDbVersion(): Flow<String?> = gtfsDbVersionFlow
+    override suspend fun setGtfsDbVersion(version: String) {
+        gtfsDbVersionFlow.value = version
+    }
+
+    private val gtfsDbSha256Flow = MutableStateFlow<String?>(null)
+    override fun getGtfsDbSha256(): Flow<String?> = gtfsDbSha256Flow
+    override suspend fun setGtfsDbSha256(sha256: String) {
+        gtfsDbSha256Flow.value = sha256
+    }
+
+    private val gtfsLastCheckedMsFlow = MutableStateFlow(0L)
+    override fun getGtfsLastCheckedMs(): Flow<Long> = gtfsLastCheckedMsFlow
+    override suspend fun setGtfsLastCheckedMs(epochMs: Long) {
+        gtfsLastCheckedMsFlow.value = epochMs
+    }
 }

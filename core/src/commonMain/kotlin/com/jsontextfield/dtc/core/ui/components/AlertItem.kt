@@ -1,5 +1,3 @@
-@file:OptIn(FormatStringsInDatetimeFormats::class)
-
 package com.jsontextfield.dtc.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
@@ -19,6 +17,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,24 +29,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp.Companion.Hairline
 import androidx.compose.ui.unit.dp
+import com.jsontextfield.dtc.core.data.ITransitRepository
 import com.jsontextfield.dtc.core.entities.Alert
 import com.jsontextfield.dtc.core.entities.getFullSubject
-import com.jsontextfield.dtc.core.entities.relativeDate
-import com.jsontextfield.dtc.core.entities.twelveHourDate
-import com.jsontextfield.dtc.core.entities.twentyFourHourDate
 import com.jsontextfield.dtc.core.ui.SquircleShape
 import com.jsontextfield.dtc.core.ui.TimeFormat
-import com.jsontextfield.dtc.core.ui.theme.lineColours
-import dtc.core.generated.resources.Res
-import dtc.core.generated.resources.day_difference
-import dtc.core.generated.resources.hour_difference
-import dtc.core.generated.resources.minute_difference
-import kotlinx.datetime.format.FormatStringsInDatetimeFormats
-import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 
 @Composable
@@ -55,6 +49,19 @@ fun AlertItem(
 ) {
     val language = Locale.current.language
     val fontScale = LocalDensity.current.fontScale
+    val transitRepository = koinInject<ITransitRepository>()
+    var routeColors by remember(alert.affectedLines) { mutableStateOf<Map<String, Color>>(emptyMap()) }
+    var routeTextColors by remember(alert.affectedLines) { mutableStateOf<Map<String, Color>>(emptyMap()) }
+    LaunchedEffect(alert.affectedLines) {
+        val colors = mutableMapOf<String, Color>()
+        val textColors = mutableMapOf<String, Color>()
+        for (line in alert.affectedLines) {
+            colors[line] = transitRepository.getRouteColor(line)
+            textColors[line] = transitRepository.getRouteTextColor(line)
+        }
+        routeColors = colors
+        routeTextColors = textColors
+    }
     Card(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
@@ -87,42 +94,21 @@ fun AlertItem(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         for (line in alert.affectedLines) {
+                            val routeColor = routeColors[line] ?: Color.Gray
+                            val routeTextColor = routeTextColors[line] ?: Color.White
                             TripCodeBox(
                                 tripCode = line,
+                                textColor = routeTextColor,
                                 modifier = Modifier
                                     .size((MaterialTheme.typography.titleMedium.fontSize.value * fontScale * 2).dp)
                                     .background(
-                                        color = lineColours[line] ?: Color.Gray,
+                                        color = routeColor,
                                         shape = SquircleShape,
                                     )
                             )
                         }
                     }
                 }
-                Text(
-                    text = when (timeFormat) {
-                        TimeFormat.RELATIVE -> {
-                            if (alert.relativeDate.inWholeDays > 0) {
-                                stringResource(Res.string.day_difference, alert.relativeDate.inWholeDays)
-                            } else if (alert.relativeDate.inWholeHours > 0) {
-                                stringResource(Res.string.hour_difference, alert.relativeDate.inWholeHours)
-                            } else {
-                                stringResource(Res.string.minute_difference, alert.relativeDate.inWholeMinutes)
-                            }
-                        }
-
-                        TimeFormat.TWELVE_HOUR -> {
-                            alert.twelveHourDate
-                        }
-
-                        TimeFormat.TWENTY_FOUR_HOUR -> {
-                            alert.twentyFourHourDate
-                        }
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(2 / 12f)
-                )
                 if (!alert.isRead) {
                     Badge()
                 }

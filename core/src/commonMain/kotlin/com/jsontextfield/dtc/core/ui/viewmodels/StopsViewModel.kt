@@ -8,8 +8,11 @@ import com.jsontextfield.dtc.core.data.ITransitRepository
 import com.jsontextfield.dtc.core.domain.GetSelectedStopUseCase
 import com.jsontextfield.dtc.core.domain.SetFavouriteStopUseCase
 import com.jsontextfield.dtc.core.entities.Stop
+import com.jsontextfield.dtc.core.entities.stopRouteComparator
 import com.jsontextfield.dtc.core.ui.Status
 import com.jsontextfield.dtc.core.ui.StopType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class StopsViewModel(
     private val getSelectedStopUseCase: GetSelectedStopUseCase,
@@ -41,7 +45,10 @@ class StopsViewModel(
                 status = Status.LOADING,
             )
         }
-        preferencesRepository.getFavouriteStops().map { favouriteStops ->
+        combine(
+            getSelectedStopUseCase(stopName = selectedStopName),
+            preferencesRepository.getFavouriteStops()
+        ) { selectedStop, favouriteStops ->
             val allStops = transitRepository.getAllStops()
             val updatedStops = allStops
                 .groupBy {
@@ -51,6 +58,9 @@ class StopsViewModel(
                         name = name,
                         code = stops.joinToString(",") { it.code },
                         types = stops.flatMap { it.types }.toSet(),
+                        routes = stops.flatMap { it.routes }
+                            .distinctBy { it.code }
+                            .sortedWith(stopRouteComparator),
                         isFavourite = name in favouriteStops,
                     )
                 }.sortedWith(
@@ -63,7 +73,7 @@ class StopsViewModel(
                 it.copy(
                     status = Status.LOADED,
                     allStops = updatedStops,
-                    selectedStop = null,
+                    selectedStop = selectedStop,
                 )
             }
         }.catch {

@@ -8,5 +8,17 @@ CREATE TABLE IF NOT EXISTS trips (
     shape_id      TEXT
 );
 
-selectAllTrips:
-SELECT * FROM trips;
+CREATE TABLE IF NOT EXISTS routes (
+    route_id         TEXT PRIMARY KEY,
+    route_short_name TEXT,
+    route_long_name  TEXT,
+    route_type       INTEGER,
+    route_color      TEXT,
+    route_text_color TEXT
+);
+
+selectTripById:
+SELECT * FROM trips INNER JOIN routes ON trips.route_id = routes.route_id WHERE trip_id=?;
+
+selectRouteById:
+SELECT * FROM routes WHERE route_id=?;

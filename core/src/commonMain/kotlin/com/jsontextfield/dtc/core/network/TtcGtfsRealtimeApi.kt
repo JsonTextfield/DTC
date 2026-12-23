@@ -10,7 +10,7 @@ import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 
-class TtcRealtimeApi {
+class TtcGtfsRealtimeApi {
     private val client: HttpClient = HttpClient {
         expectSuccess = true
         install(HttpTimeout) {
@@ -24,19 +24,18 @@ class TtcRealtimeApi {
                     Logger.withTag("TtcRealtimeApi").d(message)
                 }
             }
-            level = LogLevel.ALL
+            level = LogLevel.INFO
         }
     }
 
     suspend fun tripUpdates(): FeedMessage = fetch(TRIP_UPDATES_URL)
+    suspend fun subwayUpdates(): FeedMessage = fetch(SUBWAY_UPDATES_URL)
     suspend fun vehiclePositions(): FeedMessage = fetch(VEHICLE_POSITIONS_URL)
     suspend fun alerts(): FeedMessage = fetch(ALERTS_URL)
 
     private suspend fun fetch(url: String): FeedMessage {
         try {
-            Logger.withTag("TtcRealtimeApi").d("Fetching GTFS-RT from $url")
             val bytes = client.get(url).bodyAsBytes()
-            Logger.withTag("TtcRealtimeApi").d("Fetched ${bytes.size} bytes from $url")
             return FeedMessage.ADAPTER.decode(bytes)
         } catch (e: Exception) {
             Logger.withTag("TtcRealtimeApi").e(e) { "Failed to fetch or decode GTFS-RT from $url" }
@@ -46,6 +45,7 @@ class TtcRealtimeApi {
 
     companion object {
         const val TRIP_UPDATES_URL = "https://gtfsrt.ttc.ca/trips/update?format=binary"
+        const val SUBWAY_UPDATES_URL = "https://gtfsrt.ttc.ca/trips/subway?format=binary"
         const val VEHICLE_POSITIONS_URL = "https://gtfsrt.ttc.ca/vehicles/position?format=binary"
         const val ALERTS_URL = "https://gtfsrt.ttc.ca/alerts/all?format=binary"
     }

@@ -6,13 +6,15 @@ import androidx.datastore.preferences.core.Preferences
 import com.jsontextfield.dtc.core.data.DataStorePreferencesRepository
 import com.jsontextfield.dtc.core.data.IPreferencesRepository
 import com.jsontextfield.dtc.core.data.ITransitRepository
-import com.jsontextfield.dtc.core.data.TtcRealtimeRepository
 import com.jsontextfield.dtc.core.data.TransitRepository
 import com.jsontextfield.dtc.core.data.fake.FakeTransitRepository
+import com.jsontextfield.dtc.core.data.gtfs.AndroidGtfsStorage
+import com.jsontextfield.dtc.core.data.gtfs.GtfsDatabaseManager
+import com.jsontextfield.dtc.core.data.gtfs.GtfsStorage
+import com.jsontextfield.dtc.core.data.gtfs.GtfsUpdateService
 import com.jsontextfield.dtc.core.domain.GetSelectedStopUseCase
 import com.jsontextfield.dtc.core.domain.SetFavouriteStopUseCase
-import com.jsontextfield.dtc.core.network.DepartureScreenAPI
-import com.jsontextfield.dtc.core.network.TtcRealtimeApi
+import com.jsontextfield.dtc.core.network.TtcGtfsRealtimeApi
 import com.jsontextfield.dtc.core.ui.viewmodels.MainViewModel
 import okio.Path.Companion.toPath
 import org.koin.android.ext.koin.androidContext
@@ -23,25 +25,38 @@ import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
 
 val networkModule = module {
-    singleOf(::DepartureScreenAPI)
-    singleOf(::TtcRealtimeApi)
+    singleOf(::TtcGtfsRealtimeApi)
 }
 
 val dataModule = module {
+    single {
+        GtfsDatabaseManager(
+            storage = get<GtfsStorage>(),
+            preferencesRepository = get<IPreferencesRepository>(),
+        )
+    }
+    single {
+        GtfsUpdateService(
+            storage = get<GtfsStorage>(),
+            databaseManager = get<GtfsDatabaseManager>(),
+            preferencesRepository = get<IPreferencesRepository>(),
+        )
+    }
     single<ITransitRepository> {
         val useFake = false
         if (useFake) {
             FakeTransitRepository()
         } else {
-            TransitRepository(get<DepartureScreenAPI>(), get<GtfsDatabase>())
+            TransitRepository(
+                ttcGtfsRealtimeApi = get<TtcGtfsRealtimeApi>(),
+                gtfsDatabaseManager = get<GtfsDatabaseManager>(),
+            )
         }
     }
-    singleOf(::TtcRealtimeRepository)
 }
 
 val databaseModule = module {
-    single<app.cash.sqldelight.db.SqlDriver> { com.jsontextfield.dtc.core.data.createAndroidSqlDriver(androidContext()) }
-    single { com.jsontextfield.dtc.core.db.GtfsDatabase(get()) }
+    single<GtfsStorage> { AndroidGtfsStorage(androidContext()) }
 }
 
 val preferencesModule = module {

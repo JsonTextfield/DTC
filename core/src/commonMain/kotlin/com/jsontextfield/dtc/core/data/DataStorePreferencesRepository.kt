@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.jsontextfield.dtc.core.ui.ContrastMode
@@ -179,6 +180,54 @@ class DataStorePreferencesRepository(
     override suspend fun setIsUnreadAlertsSelected(isSelected: Boolean) {
         dataStore.edit { preferences ->
             preferences[booleanPreferencesKey(IS_UNREAD_ALERTS_SELECTED_KEY)] = isSelected
+        }
+    }
+
+    override fun getGtfsDbFileName(): Flow<String?> {
+        return dataStore.data.map { preferences ->
+            preferences[stringPreferencesKey(GTFS_DB_FILE_NAME_KEY)]
+        }
+    }
+
+    override suspend fun setGtfsDbFileName(fileName: String) {
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey(GTFS_DB_FILE_NAME_KEY)] = fileName
+        }
+    }
+
+    override fun getGtfsDbVersion(): Flow<String?> {
+        return dataStore.data.map { preferences ->
+            preferences[stringPreferencesKey(GTFS_DB_VERSION_KEY)]
+        }
+    }
+
+    override suspend fun setGtfsDbVersion(version: String) {
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey(GTFS_DB_VERSION_KEY)] = version
+        }
+    }
+
+    override fun getGtfsDbSha256(): Flow<String?> {
+        return dataStore.data.map { preferences ->
+            preferences[stringPreferencesKey(GTFS_DB_SHA256_KEY)]
+        }
+    }
+
+    override suspend fun setGtfsDbSha256(sha256: String) {
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey(GTFS_DB_SHA256_KEY)] = sha256
+        }
+    }
+
+    override fun getGtfsLastCheckedMs(): Flow<Long> {
+        return dataStore.data.map { preferences ->
+            preferences[longPreferencesKey(GTFS_LAST_CHECKED_MS_KEY)] ?: 0L
+        }
+    }
+
+    override suspend fun setGtfsLastCheckedMs(epochMs: Long) {
+        dataStore.edit { preferences ->
+            preferences[longPreferencesKey(GTFS_LAST_CHECKED_MS_KEY)] = epochMs
         }
     }
 }

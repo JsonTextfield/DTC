@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 
@@ -14,6 +15,8 @@ import androidx.compose.ui.text.style.TextAlign
 fun TripCodeBox(
     tripCode: String,
     modifier: Modifier = Modifier,
+    textColor: Color? = null,
+    textStyle: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
     Box(
         contentAlignment = Alignment.Center,
@@ -21,10 +24,10 @@ fun TripCodeBox(
     ) {
         Text(
             text = tripCode,
-            style = MaterialTheme.typography.titleMedium.copy(
+            style = textStyle.copy(
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                color = Color.White,
+                color = textColor ?: Color.White,
             ),
         )
     }

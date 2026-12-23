@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GO Departures</string>
+    <string name="app_name">DTC</string>
     <string name="express">Express</string>
     <string name="cancelled">Cancelled</string>
     <string name="platform">Platform %1$s</string>
@@ -43,6 +43,15 @@
     <string name="time_format">Time format</string>
     <string name="experimental">Experimental</string>
     <string name="use_alerts_with_links">Use alerts with links</string>
+    <string name="transit_data">Transit data</string>
+    <string name="schedule_database">Schedule database</string>
+    <string name="schedule_version_bundled">Bundled</string>
+    <string name="schedule_version_value">Version %1$s</string>
+    <string name="schedule_checking">Checking for updates…</string>
+    <string name="schedule_downloading">Downloading update…</string>
+    <string name="schedule_up_to_date">Up to date</string>
+    <string name="schedule_updated">Updated to %1$s</string>
+    <string name="check_for_updates">Update</string>
     <plurals name="minutes_content_description">
         <item quantity="one">Departing in %1$s minute</item>
         <item quantity="other">Departing in %1$s minutes</item>

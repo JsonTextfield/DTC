@@ -40,8 +40,9 @@ actual fun widgetModule(): Module {
 
 actual fun databaseModule(): Module {
     return module {
-        single<app.cash.sqldelight.db.SqlDriver> { com.jsontextfield.dtc.core.data.createAndroidSqlDriver(androidContext()) }
-        single { com.jsontextfield.dtc.core.db.GtfsDatabase(get()) }
+        single<com.jsontextfield.dtc.core.data.gtfs.GtfsStorage> {
+            com.jsontextfield.dtc.core.data.gtfs.AndroidGtfsStorage(androidContext())
+        }
     }
 }
 

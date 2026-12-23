@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -14,21 +15,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jsontextfield.dtc.core.entities.Stop
+import com.jsontextfield.dtc.core.ui.SquircleShape
 import dtc.core.generated.resources.Res
 import dtc.core.generated.resources.favourite
 import dtc.core.generated.resources.round_star_24
 import dtc.core.generated.resources.round_star_border_24
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.E
 
 @Composable
 fun StopListItem(
     stop: Stop,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    showRoutes: Boolean = false,
     onFavouriteClick: () -> Unit = {},
 ) {
     Row(
@@ -89,6 +94,29 @@ fun StopListItem(
                             shape = RoundedCornerShape(4.dp),
                         ).padding(horizontal = 4.dp, vertical = 2.dp)
                     )
+                }
+            }
+            if (showRoutes && stop.routes.isNotEmpty()) {
+                val fontScale = LocalDensity.current.fontScale
+                val routeTextStyle = MaterialTheme.typography.labelSmall
+                val badgeSize = (routeTextStyle.fontSize.value * fontScale * E).dp
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (route in stop.routes) {
+                        TripCodeBox(
+                            tripCode = route.code,
+                            textColor = route.textColor,
+                            textStyle = routeTextStyle,
+                            modifier = Modifier
+                                .size(badgeSize)
+                                .background(
+                                    color = route.color,
+                                    shape = SquircleShape,
+                                )
+                        )
+                    }
                 }
             }
         }
