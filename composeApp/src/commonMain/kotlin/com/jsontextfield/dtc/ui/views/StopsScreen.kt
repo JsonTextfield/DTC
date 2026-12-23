@@ -135,6 +135,7 @@ private fun StopsScreen(
                                 stop = stop,
                                 isSelected = stop.code.split(",")
                                     .any { it in uiState.selectedStop?.code?.split(",").orEmpty() },
+                                showRoutes = true,
                                 onFavouriteClick = { onFavouriteClick(stop) },
                                 modifier = Modifier
                                     .fillMaxWidth()

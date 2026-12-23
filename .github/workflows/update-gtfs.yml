@@ -1,0 +1,166 @@
+name: Update GTFS Database
+
+on:
+  schedule:
+    # Run daily at 06:00 UTC (01:00/02:00 Toronto time)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force publish even if the database SHA-256 is unchanged"
+        type: boolean
+        default: false
+      feed_url:
+        description: "Optional override URL for the GTFS static .zip feed"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "update-gtfs"
+  cancel-in-progress: false
+
+env:
+  SCHEMA_VERSION: 1
+  RELEASE_TAG: gtfs-v1
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install sqlite3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sqlite3 unzip
+
+      - name: Resolve and download latest TTC GTFS feed
+        env:
+          INPUT_FEED_URL: ${{ inputs.feed_url }}
+          VAR_FEED_URL: ${{ vars.GTFS_FEED_URL }}
+        run: |
+          mkdir -p /tmp/gtfs_work/feed
+          FEED_URL="${INPUT_FEED_URL:-$VAR_FEED_URL}"
+
+          if [ -z "$FEED_URL" ]; then
+            FEED_URL=$(python3 - <<'PY'
+          import json
+          import urllib.request
+
+          api_url = "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_show?id=ttc-routes-and-schedules"
+          with urllib.request.urlopen(api_url, timeout=30) as resp:
+              data = json.load(resp)
+
+          resources = data["result"]["resources"]
+          zip_resources = [
+              r for r in resources
+              if (r.get("format") or "").upper() == "ZIP" or (r.get("url") or "").lower().endswith(".zip")
+          ]
+          # Prefer the Complete GTFS archive if multiple zips exist
+          preferred = [r for r in zip_resources if "complete" in (r.get("name") or "").lower() or "gtfs" in (r.get("name") or "").lower()]
+          target = (preferred or zip_resources)[0]
+          print(target["url"])
+          PY
+            )
+          fi
+
+          echo "Downloading GTFS feed from: $FEED_URL"
+          curl -fsSL --retry 3 -o /tmp/gtfs_work/gtfs.zip "$FEED_URL"
+          unzip -o -j /tmp/gtfs_work/gtfs.zip \
+            stops.txt routes.txt trips.txt stop_times.txt \
+            -d /tmp/gtfs_work/feed
+
+      - name: Build compact SQLite database
+        working-directory: /tmp/gtfs_work/feed
+        run: |
+          sqlite3 /tmp/gtfs_work/gtfs.db < "$GITHUB_WORKSPACE/import_gtfs.sql"
+
+          # Verify SQLite integrity and non-empty core tables
+          INTEGRITY=$(sqlite3 /tmp/gtfs_work/gtfs.db "PRAGMA integrity_check;")
+          echo "Integrity check: $INTEGRITY"
+          if [ "$INTEGRITY" != "ok" ]; then
+            echo "SQLite integrity check failed!" >&2
+            exit 1
+          fi
+
+          for tbl in stops routes trips stop_routes; do
+            CNT=$(sqlite3 /tmp/gtfs_work/gtfs.db "SELECT COUNT(*) FROM $tbl;")
+            echo "$tbl: $CNT rows"
+            if [ "$CNT" -le 0 ]; then
+              echo "Table $tbl is empty!" >&2
+              exit 1
+            fi
+          done
+
+      - name: Check for changes and prepare release assets
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force == true }}
+        run: |
+          SHA256=$(sha256sum /tmp/gtfs_work/gtfs.db | awk '{print $1}')
+          echo "New gtfs.db SHA-256: $SHA256"
+
+          PREV_SHA=""
+          if gh release download "$RELEASE_TAG" -p manifest.json -O /tmp/gtfs_work/prev_manifest.json 2>/dev/null; then
+            PREV_SHA=$(python3 -c 'import json; print(json.load(open("/tmp/gtfs_work/prev_manifest.json")).get("sha256", ""))')
+            echo "Previous gtfs.db SHA-256: $PREV_SHA"
+          fi
+
+          if [ "$FORCE" != "true" ] && [ -n "$PREV_SHA" ] && [ "$SHA256" = "$PREV_SHA" ]; then
+            echo "No changes detected in GTFS database. Skipping publish."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          gzip -9 -n -c /tmp/gtfs_work/gtfs.db > /tmp/gtfs_work/gtfs.db.gz
+
+          UNCOMPRESSED_SIZE=$(stat -c%s /tmp/gtfs_work/gtfs.db)
+          COMPRESSED_SIZE=$(stat -c%s /tmp/gtfs_work/gtfs.db.gz)
+          VERSION=$(date -u +"%Y-%m-%d")
+          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/gtfs.db.gz"
+
+          cat > /tmp/gtfs_work/manifest.json <<EOF
+          {
+            "version": "${VERSION}",
+            "schemaVersion": ${SCHEMA_VERSION},
+            "sha256": "${SHA256}",
+            "url": "${DOWNLOAD_URL}",
+            "compressedSizeBytes": ${COMPRESSED_SIZE},
+            "uncompressedSizeBytes": ${UNCOMPRESSED_SIZE}
+          }
+          EOF
+
+          cat /tmp/gtfs_work/manifest.json
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to GitHub Release
+        if: steps.prepare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.prepare.outputs.version }}
+          SHA256: ${{ steps.prepare.outputs.sha256 }}
+        run: |
+          NOTES="Automated TTC GTFS SQLite database (schema v${SCHEMA_VERSION}).
+          - Version: ${VERSION}
+          - SHA-256 (uncompressed): \`${SHA256}\`"
+
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              /tmp/gtfs_work/gtfs.db.gz \
+              /tmp/gtfs_work/manifest.json \
+              --title "GTFS Database (Schema v${SCHEMA_VERSION})" \
+              --notes "$NOTES"
+          else
+            gh release upload "$RELEASE_TAG" \
+              /tmp/gtfs_work/gtfs.db.gz \
+              /tmp/gtfs_work/manifest.json \
+              --clobber
+            gh release edit "$RELEASE_TAG" --notes "$NOTES"
+          fi

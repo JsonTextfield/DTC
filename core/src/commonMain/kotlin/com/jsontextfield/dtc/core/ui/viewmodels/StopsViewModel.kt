@@ -8,6 +8,7 @@ import com.jsontextfield.dtc.core.data.ITransitRepository
 import com.jsontextfield.dtc.core.domain.GetSelectedStopUseCase
 import com.jsontextfield.dtc.core.domain.SetFavouriteStopUseCase
 import com.jsontextfield.dtc.core.entities.Stop
+import com.jsontextfield.dtc.core.entities.stopRouteComparator
 import com.jsontextfield.dtc.core.ui.Status
 import com.jsontextfield.dtc.core.ui.StopType
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +58,9 @@ class StopsViewModel(
                         name = name,
                         code = stops.joinToString(",") { it.code },
                         types = stops.flatMap { it.types }.toSet(),
+                        routes = stops.flatMap { it.routes }
+                            .distinctBy { it.code }
+                            .sortedWith(stopRouteComparator),
                         isFavourite = name in favouriteStops,
                     )
                 }.sortedWith(

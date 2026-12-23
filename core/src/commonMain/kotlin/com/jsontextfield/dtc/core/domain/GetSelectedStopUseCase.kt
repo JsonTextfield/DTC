@@ -3,6 +3,7 @@ package com.jsontextfield.dtc.core.domain
 import com.jsontextfield.dtc.core.data.IPreferencesRepository
 import com.jsontextfield.dtc.core.data.ITransitRepository
 import com.jsontextfield.dtc.core.entities.Stop
+import com.jsontextfield.dtc.core.entities.stopRouteComparator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -28,6 +29,9 @@ class GetSelectedStopUseCase(
                             name = name,
                             code = stops.joinToString(",") { it.code },
                             types = stops.flatMap { it.types }.toSet(),
+                            routes = stops.flatMap { it.routes }
+                                .distinctBy { it.code }
+                                .sortedWith(stopRouteComparator),
                         )
                     })
         }

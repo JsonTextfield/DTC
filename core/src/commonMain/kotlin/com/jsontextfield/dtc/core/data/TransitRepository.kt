@@ -2,14 +2,16 @@ package com.jsontextfield.dtc.core.data
 
 import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
-import com.jsontextfield.dtc.core.db.GtfsDatabase
+import com.jsontextfield.dtc.core.data.gtfs.GtfsDatabaseManager
 import com.jsontextfield.dtc.core.db.SelectTripById
 import com.jsontextfield.dtc.core.db.Stops
 import com.jsontextfield.dtc.core.entities.Alert
 import com.jsontextfield.dtc.core.entities.Schedule
 import com.jsontextfield.dtc.core.entities.Stop
+import com.jsontextfield.dtc.core.entities.StopRoute
 import com.jsontextfield.dtc.core.entities.Trip
 import com.jsontextfield.dtc.core.entities.TripDetails
+import com.jsontextfield.dtc.core.entities.stopRouteComparator
 import com.jsontextfield.dtc.core.network.TtcGtfsRealtimeApi
 import com.jsontextfield.dtc.core.network.arrivalsAtStop
 import com.rickclephas.kmp.nativecoroutines.NativeCoroutines
@@ -26,11 +28,12 @@ import kotlin.time.Instant
 
 class TransitRepository(
     private val ttcGtfsRealtimeApi: TtcGtfsRealtimeApi,
-    private val gtfsDatabase: GtfsDatabase,
+    private val gtfsDatabaseManager: GtfsDatabaseManager,
 ) : ITransitRepository {
     private val timeZone = TimeZone.of("America/Toronto")
     private var stopsByName: Map<String, List<Stop>> = emptyMap()
     private var stopsMap: Map<String, String> = emptyMap()
+    private var cachedDbEpoch: Int = -1
     private var lastUpdated: Instant = Instant.fromEpochMilliseconds(0)
 
     override suspend fun getTrips(stopCode: String): List<Trip> {
@@ -46,27 +49,30 @@ class TransitRepository(
             val allArrivals =
                 tripArrivalsDeferred.await() + subwayArrivalsDeferred.await()
 
-            val stop = gtfsDatabase.stopQueries.selectStopById(
-                stopCode.split(",").first()
-            ).executeAsOneOrNull()
-            allArrivals.mapNotNull { arrival ->
-                getTripInfo(arrival.tripId)
-                    ?.let { tripInfo ->
-                        Trip(
-                            id = arrival.tripId,
-                            code = arrival.routeId.orEmpty(),
-                            destination = tripInfo.trip_headsign.orEmpty()
-                                .substringAfter("towards "),
-                            color = tripInfo.route_color?.let(Color::fromHex)
-                                ?: Color.Gray,
-                            textColor = tripInfo.route_text_color?.let(Color::fromHex)
-                                ?: Color.White,
-                            lastUpdated = currentTime,
-                            departureTime = Instant.fromEpochSeconds(arrival.predictedEpochSeconds),
-                            stopCode = stopCode,
-                            stopName = stop?.stop_name
-                        )
-                    }
+            gtfsDatabaseManager.withDatabase { db ->
+                val stop = db.stopQueries.selectStopById(
+                    stopCode.split(",").first()
+                ).executeAsOneOrNull()
+                allArrivals.mapNotNull { arrival ->
+                    db.tripQueries.selectTripById(trip_id = arrival.tripId)
+                        .executeAsOneOrNull()
+                        ?.let { tripInfo ->
+                            Trip(
+                                id = arrival.tripId,
+                                code = arrival.routeId.orEmpty(),
+                                destination = tripInfo.trip_headsign.orEmpty()
+                                    .substringAfter("towards "),
+                                color = tripInfo.route_color?.let(Color::fromHex)
+                                    ?: Color.Gray,
+                                textColor = tripInfo.route_text_color?.let(Color::fromHex)
+                                    ?: Color.White,
+                                lastUpdated = currentTime,
+                                departureTime = Instant.fromEpochSeconds(arrival.predictedEpochSeconds),
+                                stopCode = stopCode,
+                                stopName = stop?.stop_name
+                            )
+                        }
+                }
             }
         }
     }
@@ -94,15 +100,17 @@ class TransitRepository(
 
             val allArrivals =
                 tripArrivalsDeferred.await() + subwayArrivalsDeferred.await()
-            allArrivals.firstOrNull {
+            val tripUpdate = allArrivals.firstOrNull {
                 it.trip_update?.trip?.trip_id == tripId
-            }?.let { tripUpdate ->
+            } ?: return@coroutineScope null
+
+            gtfsDatabaseManager.withDatabase { db ->
                 TripDetails(
                     id = tripId,
                     stops = tripUpdate.trip_update?.stop_time_update?.mapNotNull { stopTimeUpdate ->
                         stopTimeUpdate.stop_id?.let { stopId ->
                             val stop =
-                                gtfsDatabase.stopQueries.selectStopById(stopId)
+                                db.stopQueries.selectStopById(stopId)
                                     .executeAsOneOrNull()
                             Schedule(
                                 name = stop?.stop_name.orEmpty(),
@@ -121,64 +129,99 @@ class TransitRepository(
     }
 
     override suspend fun getTripInfo(tripId: String): SelectTripById? {
-        return gtfsDatabase.tripQueries.selectTripById(trip_id = tripId)
-            .executeAsOneOrNull()
+        return gtfsDatabaseManager.withDatabase { db ->
+            db.tripQueries.selectTripById(trip_id = tripId)
+                .executeAsOneOrNull()
+        }
     }
 
     override suspend fun getRouteColor(routeId: String): Color {
-        return gtfsDatabase.tripQueries.selectRouteById(routeId)
-            .executeAsOneOrNull()
-            ?.route_color
-            ?.let(Color::fromHex)
-            ?: Color.Gray
+        return gtfsDatabaseManager.withDatabase { db ->
+            db.tripQueries.selectRouteById(routeId)
+                .executeAsOneOrNull()
+                ?.route_color
+                ?.let(Color::fromHex)
+                ?: Color.Gray
+        }
     }
 
     override suspend fun getRouteTextColor(routeId: String): Color {
-        return gtfsDatabase.tripQueries.selectRouteById(routeId)
-            .executeAsOneOrNull()
-            ?.route_text_color
-            ?.let(Color::fromHex)
-            ?: Color.White
+        return gtfsDatabaseManager.withDatabase { db ->
+            db.tripQueries.selectRouteById(routeId)
+                .executeAsOneOrNull()
+                ?.route_text_color
+                ?.let(Color::fromHex)
+                ?: Color.White
+        }
     }
 
 
     override suspend fun getAllStops(): List<Stop> {
-        if (stopsByName.isNotEmpty()) {
+        val currentEpoch = gtfsDatabaseManager.databaseEpoch.value
+        if (stopsByName.isNotEmpty() && cachedDbEpoch == currentEpoch) {
             return stopsByName.values.flatten()
         }
         return try {
-            val dbStops =
-                gtfsDatabase.stopQueries.selectAllStops().executeAsList()
-            dbStops.groupBy { stop ->
-                stop.parent_station ?: stop.stop_id
-            }.map { (id, stops) ->
-                val code = stops.joinToString(",") { it.stop_id }
-                val name = gtfsDatabase.stopQueries.selectStopById(id)
-                    .executeAsOneOrNull()
-                Stop(
-                    name = name?.stop_name ?: id,
-                    code = code,
-                    types = emptySet(),
-                )
+            val loadedStops = gtfsDatabaseManager.withDatabase { db ->
+                val dbStops =
+                    db.stopQueries.selectAllStops().executeAsList()
+                val routesByStopId = db.stopQueries
+                    .selectAllStopRoutes()
+                    .executeAsList()
+                    .groupBy(
+                        keySelector = { it.stop_id },
+                        valueTransform = { row ->
+                            StopRoute(
+                                code = row.route_short_name.orEmpty(),
+                                color = row.route_color?.let(Color::fromHex) ?: Color.Gray,
+                                textColor = row.route_text_color?.let(Color::fromHex) ?: Color.White,
+                            )
+                        }
+                    )
+                dbStops.groupBy { stop ->
+                    stop.parent_station ?: stop.stop_id
+                }.map { (id, stops) ->
+                    val code = stops.joinToString(",") { it.stop_id }
+                    val name = db.stopQueries.selectStopById(id)
+                        .executeAsOneOrNull()
+                    val routes = (stops.map { it.stop_id } + id)
+                        .flatMap { stopId -> routesByStopId[stopId].orEmpty() }
+                        .filter { it.code.isNotBlank() }
+                        .distinctBy { it.code }
+                        .sortedWith(stopRouteComparator)
+                    Stop(
+                        name = name?.stop_name ?: id,
+                        code = code,
+                        types = emptySet(),
+                        routes = routes,
+                    )
+                }
             }
+            if (loadedStops.isNotEmpty()) {
+                stopsMap = loadedStops.associate { stop -> stop.code to stop.name }
+                stopsByName = loadedStops.groupBy { stop -> stop.name }
+                cachedDbEpoch = gtfsDatabaseManager.databaseEpoch.value
+            }
+            loadedStops
         } catch (e: Exception) {
             Logger.withTag(TransitRepository::class.simpleName.toString())
                 .e(e.message.orEmpty())
             emptyList()
-        }.also {
-            stopsMap = it.associate { stop -> stop.code to stop.name }
-            stopsByName = it.groupBy { stop -> stop.name }
         }
     }
 
     override suspend fun getStopsByName(name: String): List<Stops> {
-        return gtfsDatabase.stopQueries.selectStopsByName(stop_name = name)
-            .executeAsList()
+        return gtfsDatabaseManager.withDatabase { db ->
+            db.stopQueries.selectStopsByName(stop_name = name)
+                .executeAsList()
+        }
     }
 
     override suspend fun getStopById(id: String): Stops? {
-        return gtfsDatabase.stopQueries.selectStopById(stop_id = id)
-            .executeAsOneOrNull()
+        return gtfsDatabaseManager.withDatabase { db ->
+            db.stopQueries.selectStopById(stop_id = id)
+                .executeAsOneOrNull()
+        }
     }
 
     @NativeCoroutines

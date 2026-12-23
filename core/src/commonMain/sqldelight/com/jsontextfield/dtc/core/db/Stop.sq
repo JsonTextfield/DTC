@@ -10,6 +10,13 @@ CREATE TABLE IF NOT EXISTS stops (
 );
 
 
+CREATE TABLE IF NOT EXISTS stop_routes (
+    stop_id       TEXT NOT NULL,
+    route_id      TEXT NOT NULL,
+    direction_id  INTEGER,
+    trip_headsign TEXT
+);
+
 selectAllStops:
 SELECT * FROM stops WHERE location_type != 3;
 
@@ -18,3 +25,15 @@ SELECT * FROM stops WHERE stop_name=?;
 
 selectStopById:
 SELECT * FROM stops WHERE stop_id=?;
+
+selectAllStopRoutes:
+SELECT DISTINCT
+    sr.stop_id,
+    r.route_short_name,
+    r.route_color,
+    r.route_text_color
+FROM stop_routes sr
+INNER JOIN routes r ON sr.route_id = r.route_id;
+
+countStops:
+SELECT COUNT(*) FROM stops;

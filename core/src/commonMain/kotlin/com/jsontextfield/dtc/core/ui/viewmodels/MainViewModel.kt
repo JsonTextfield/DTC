@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.jsontextfield.dtc.core.data.IPreferencesRepository
 import com.jsontextfield.dtc.core.data.ITransitRepository
+import com.jsontextfield.dtc.core.data.gtfs.GtfsUpdateResult
+import com.jsontextfield.dtc.core.data.gtfs.GtfsUpdateService
 import com.jsontextfield.dtc.core.domain.GetSelectedStopUseCase
 import com.jsontextfield.dtc.core.domain.SetFavouriteStopUseCase
 import com.jsontextfield.dtc.core.entities.Stop
@@ -41,8 +43,10 @@ class MainViewModel(
     private val setFavouriteStopUseCase: SetFavouriteStopUseCase,
     private val transitRepository: ITransitRepository,
     private val preferencesRepository: IPreferencesRepository,
+    private val gtfsUpdateService: GtfsUpdateService? = null,
 ) : ViewModel() {
-    private val _uiState: MutableStateFlow<MainUIState> = MutableStateFlow(MainUIState())
+    private val _uiState: MutableStateFlow<MainUIState> =
+        MutableStateFlow(MainUIState())
     val uiState: StateFlow<MainUIState> = _uiState.asStateFlow()
 
     private val _timeRemaining: MutableStateFlow<Int> = MutableStateFlow(0)
@@ -61,6 +65,12 @@ class MainViewModel(
                 it.copy(
                     isAdEnabled = isAdEnabled
                 )
+            }
+        }
+        viewModelScope.launch {
+            val result = gtfsUpdateService?.checkForUpdatesIfDue()
+            if (result is GtfsUpdateResult.Updated) {
+                loadData()
             }
         }
         combine(
@@ -168,7 +178,8 @@ class MainViewModel(
             runCatching {
                 transitRepository.getTrips(stop.code)
             }.onSuccess { trains ->
-                val trainCodes = trains.map { it.code }.toSet() intersect uiState.value.visibleTrains
+                val trainCodes = trains.map { it.code }
+                    .toSet() intersect uiState.value.visibleTrains
                 _uiState.update {
                     it.copy(
                         status = Status.LOADED,
@@ -201,7 +212,8 @@ class MainViewModel(
 
     fun setVisibleTrains(selectedTrains: Set<String>) {
         // Ensure that the visible trains are a subset of all trains
-        val trainCodes = uiState.value.allTrips.map { it.code }.toSet() intersect selectedTrains
+        val trainCodes = uiState.value.allTrips.map { it.code }
+            .toSet() intersect selectedTrains
         viewModelScope.launch {
             preferencesRepository.setVisibleTrains(trainCodes)
         }
@@ -230,6 +242,10 @@ class MainViewModel(
             transitRepository.getAllAlerts("en"),
         ) { readAlerts, alertsList ->
             alertsList.count { it.id !in readAlerts }
+        }.catch {
+            Logger.e {
+                it.message.toString()
+            }
         }.map { count ->
             _uiState.update {
                 it.copy(unreadAlertsCount = count)

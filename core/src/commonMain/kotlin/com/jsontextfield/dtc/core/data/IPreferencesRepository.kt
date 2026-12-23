@@ -35,6 +35,18 @@ interface IPreferencesRepository {
 
     fun getIsUnreadAlertsSelected(): Flow<Boolean>
     suspend fun setIsUnreadAlertsSelected(isSelected: Boolean)
+
+    fun getGtfsDbFileName(): Flow<String?>
+    suspend fun setGtfsDbFileName(fileName: String)
+
+    fun getGtfsDbVersion(): Flow<String?>
+    suspend fun setGtfsDbVersion(version: String)
+
+    fun getGtfsDbSha256(): Flow<String?>
+    suspend fun setGtfsDbSha256(sha256: String)
+
+    fun getGtfsLastCheckedMs(): Flow<Long>
+    suspend fun setGtfsLastCheckedMs(epochMs: Long)
 }
 
 const val SORT_MODE_KEY = "sortMode"
@@ -51,3 +63,7 @@ const val READ_ALERTS_KEY = "readAlerts"
 const val USE_ALERTS_WITH_LINKS_KEY = "useAlertsWithLinks"
 const val VISIBLE_ALERT_LINES_KEY = "visibleAlertLines"
 const val IS_UNREAD_ALERTS_SELECTED_KEY = "isUnreadAlertsSelected"
+const val GTFS_DB_FILE_NAME_KEY = "gtfsDbFileName"
+const val GTFS_DB_VERSION_KEY = "gtfsDbVersion"
+const val GTFS_DB_SHA256_KEY = "gtfsDbSha256"
+const val GTFS_LAST_CHECKED_MS_KEY = "gtfsLastCheckedMs"
